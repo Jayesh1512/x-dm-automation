@@ -1,0 +1,29 @@
+{
+  "name": "x-dm-automation",
+  "version": "1.0.0",
+  "description": "Send X (Twitter) DMs from a delegated account by driving the logged-in Chrome over CDP. No API keys.",
+  "main": "xdm.js",
+  "bin": {
+    "xdm": "xdm.js"
+  },
+  "scripts": {
+    "check": "node xdm.js check",
+    "whoami": "node xdm.js whoami",
+    "dry": "node xdm.js batch examples/queue.csv --dry --cap=1"
+  },
+  "keywords": [
+    "x",
+    "twitter",
+    "dm",
+    "delegate",
+    "cdp",
+    "playwright",
+    "automation"
+  ],
+  "author": "Jayesh Shete",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
