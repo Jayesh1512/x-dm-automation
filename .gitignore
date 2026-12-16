@@ -5,3 +5,13 @@ logs/
 /tmp
 .env
 .npm
+
+# local pipeline state and secrets - never committed
+queue/
+ledger/x-dm-ledger.csv
+ledger/x-dm-ledger.json
+ledger/companies.json
+ledger/cohort.json
+ledger/crm-sync-ledger.jsonl
+.scratch/
+__pycache__/

@@ -1,0 +1,13 @@
+{
+ "_how": "Copy to ledger/cohort.json (gitignored) and add one line per handle you have actually DM'd. 'company' must match the CRM displayName exactly; 'evidence' records where the handle -> company mapping came from.",
+ "handles": {
+  "examplehandle": {
+   "company": "Example Co",
+   "who": "Jane Doe, CEO",
+   "evidence": "sourcing CSV x_account; X bio 'CEO @exampleco'"
+  }
+ },
+ "internal": {
+  "yourownhandle": "own account - test sends, not a lead"
+ }
+}

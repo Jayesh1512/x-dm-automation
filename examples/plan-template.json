@@ -1,0 +1,12 @@
+{
+ "_how": "Copy to queue/plans/<YYYY-MM-DD>.json where the date is the day it RUNS. The scheduled job at 09:58 queues it. approved:false is skipped, so leave it false until the copy has been read.",
+ "date": "YYYY-MM-DD",
+ "targets": [
+  {
+   "to": "@handle",
+   "type": "buyer",
+   "approved": false,
+   "text": "Hey <name>, saw <specific, verifiable thing>. I'm Ravi, I do BD at Antseed.\n\n<What gets cheaper or simpler for THEM, in their words, 350-450 chars total, no links, no protocol jargon.>\n\n<Soft ask, no calendar link.>"
+  }
+ ]
+}

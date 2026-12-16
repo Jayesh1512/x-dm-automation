@@ -49,6 +49,39 @@ When the seat is active, X itself shows a blue banner in the thread:
 - `npm i` in this folder (only dependency: `playwright-core`).
 - You accepted the delegate invite (x.com/settings/delegate > Accounts delegated to you).
 
+## Running it as a daily pipeline
+
+Beyond the single-message tool there is a scheduled pipeline. See `PIPELINE.md` for the
+full contract; the short version:
+
+```
+node nightly-plan.js                 # turn queue/plans/<date>.json into a spaced queue
+node worker.js                       # send whatever is due, paced, capped, pausable
+node status.js                       # sent today / remaining / next / failures / paused
+python3 ledger/x-dm-ledger.py        # rebuild the send ledger from logs + live CRM
+python3 ledger/x-dm-crm-sync.py --all   # idempotent: put every DM'd company on the CRM board
+```
+
+Two transports, chosen with `XDM_TRANSPORT`:
+
+- unset or `cdp` (default): attaches to the user's own Chrome over its DevTools port. No new
+  device on the account, but the browser has to stay open and the seat is per tab.
+- `chromium`: launches our own Chromium profile seeded with cookies exported from that Chrome
+  (`queue/chrome-cookies.json`, mode 0600). Independent of the user's browser and of its tab
+  count. X treats it as a new device the first time: the encrypted-DM passcode prompt may
+  appear once in that profile and then stops appearing.
+
+Scheduling, pacing, the pause trip-wire and the CRM/ledger maintenance job are documented in
+`PIPELINE.md` and the companion `ledger/README.md`. None of the local state
+(`queue/`, ledgers, cookies, logs) is committed.
+
+## What is deliberately not automated
+
+- Deciding who to message. A plan is a file of approved handles with copy; nothing sends
+  without `approved: true`.
+- The DM passcode. It belongs to the delegate owner, and the tool never asks for or types it.
+- Anything about the account's security settings.
+
 ## Guardrails
 
 - Hard identity check before every send, so it cannot quietly post from your own account.

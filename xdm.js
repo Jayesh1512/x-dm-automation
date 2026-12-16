@@ -30,9 +30,28 @@ const rnd = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
 const norm = h => (h || '').trim().replace(/^@/, '').toLowerCase();
 
 async function attach() {
-  if (!fs.existsSync(ACTIVE_PORT)) throw new Error('Chrome is not exposing a DevTools port (' + ACTIVE_PORT + ' missing).');
-  const [port, ws] = fs.readFileSync(ACTIVE_PORT, 'utf8').split('\n');
-  return chromium.connectOverCDP(`ws://127.0.0.1:${port.trim()}${(ws || '').trim()}`, { timeout: 45000 });
+  // XDM_CDP overrides discovery: pass ws://... or http://127.0.0.1:PORT
+  const endpoints = [];
+  if (process.env.XDM_CDP) endpoints.push(process.env.XDM_CDP);
+  else {
+    if (fs.existsSync(ACTIVE_PORT)) {
+      const [port, ws] = fs.readFileSync(ACTIVE_PORT, 'utf8').split('\n');
+      if (port && port.trim()) endpoints.push(`ws://127.0.0.1:${port.trim()}${(ws || '').trim()}`);
+    }
+    // Only fall back to the bare port when the port file is missing or unreadable:
+    // Chrome 159 answers /json/version with 404, so http discovery fails on a live browser.
+    if (!endpoints.length) endpoints.push('http://127.0.0.1:9222');
+  }
+  // Chrome drops fresh DevTools sessions while it is busy, so retry with backoff.
+  let last = new Error('no endpoint');
+  for (let i = 1; i <= 5; i++) {
+    for (const ep of endpoints) {
+      try { return await chromium.connectOverCDP(ep, { timeout: 30000 }); }
+      catch (e) { last = e; }
+    }
+    await sleep(3000 * i);
+  }
+  throw new Error('cannot attach to Chrome over CDP after 5 attempts: ' + last.message.split('\n')[0]);
 }
 
 async function newWorkPage(browser) {
@@ -52,9 +71,16 @@ const acting = page => page.evaluate(() => {
 async function ensureActing(page, want) {
   if (!want) return await acting(page);
   const target = '@' + norm(want);
+  const menuBtn = page.locator('[aria-label="Account menu"]').first();
+  // the shell hydrates late; without this wait the click lands on nothing
+  const ready = await menuBtn.waitFor({ state: 'visible', timeout: 30000 }).then(() => true).catch(() => false);
+  if (!ready) {
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(6000);
+  }
   let me = await acting(page);
   if (me && norm(me.handle) === norm(target)) return me;
-  await page.locator('[aria-label="Account menu"]').first().click();
+  await menuBtn.click({ timeout: 30000 });
   await sleep(2200);
   const entry = page.locator(`text=/${norm(target)}/i`).first();
   if (!(await entry.count())) {
@@ -121,10 +147,28 @@ async function sendOne(page, handle, text, dry, expect) {
   const pickedText = cands[0].t;
   await sleep(rnd(2500, 4000));
 
-  const box = page.getByRole('textbox', { name: /^Message$/i }).last();
-  await box.waitFor({ state: 'visible', timeout: 20000 });
+  const box = page.getByRole('textbox', { name: /^(Unencrypted )?[Mm]essage$/i }).last();
+  try {
+    await box.waitFor({ state: 'visible', timeout: 12000 });
+  } catch (e) {
+    // X shows a banner instead of a composer when the recipient does not accept DMs from strangers.
+    // Chat renders in shadow DOM, so probe with locators rather than body.innerText.
+    await page.screenshot({ path: '/tmp/xdm-closed.png' }).catch(() => {});
+    const closed = await page.getByText(/closed inbox/i).count().catch(() => 0);
+    const refused = await page.getByText(/can'?t send|cannot message|not able to message/i).count().catch(() => 0);
+    if (closed || refused) {
+      throw new Error(`${handle} has a closed inbox: X blocks DMs from accounts they do not follow. Nothing was sent. (/tmp/xdm-closed.png)`);
+    }
+    throw new Error(`composer never appeared for ${handle}, no message sent (/tmp/xdm-closed.png)`);
+  }
   await box.click();
-  await page.keyboard.type(text, { delay: rnd(25, 80) });
+  // Enter sends. X DMs keep a line break only when it is inserted with Shift+Enter,
+  // so a plain "\n" would fire off separate messages. Type line by line instead.
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (i) await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type(lines[i], { delay: rnd(25, 80) });
+  }
   await sleep(rnd(800, 1500));
 
   if (dry) {
@@ -188,6 +232,56 @@ async function cmdDm(handle, text, o) {
   const res = await sendOne(page, handle, text, o.dry, expect);
   if (!o.dry) log({ at: new Date().toISOString(), account: me && me.handle, to: handle, ...res });
   console.log(JSON.stringify({ to: handle, ...res }));
+  await page.close().catch(() => {});
+  process.exit(0);
+}
+
+async function cmdCan(handles, o) {
+  const list = (handles || []).filter(Boolean);
+  if (!list.length) throw new Error('usage: node xdm.js can @handle [@handle...] --as=@client_account');
+  const browser = await attach();
+  const page = await newWorkPage(browser);
+  await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await sleep(5000);
+  const me = await ensureActing(page, o.as);
+  console.log('acting as:', me && me.handle);
+
+  const results = [];
+  for (const handle of list) {
+    let status = 'unknown', picked = '';
+    try {
+      const field = await openNewMessage(page);
+      await field.click();
+      await page.keyboard.type(norm(handle), { delay: rnd(70, 140) });
+      await sleep(rnd(2200, 3200));
+      const opts = page.locator('[data-testid^="new-dm-user-suggestion"]');
+      const n = await opts.count();
+      let idx = -1;
+      for (let i = 0; i < Math.min(n, 8); i++) {
+        const t = ((await opts.nth(i).innerText().catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+        if (t.toLowerCase().includes('@' + norm(handle))) { idx = i; picked = t; break; }
+      }
+      if (idx < 0) { status = 'not found in search'; }
+      else {
+        await opts.nth(idx).click();
+        await sleep(rnd(2400, 3600));
+        const box = page.getByRole('textbox', { name: /^(Unencrypted )?[Mm]essage$/i }).last();
+        const open = await box.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
+        if (open) status = 'OPEN';
+        else {
+          const closed = await page.getByText(/closed inbox/i).count().catch(() => 0);
+          status = closed ? 'CLOSED inbox' : 'no composer';
+          await page.screenshot({ path: `/tmp/xdm-can-${norm(handle)}.png` }).catch(() => {});
+        }
+      }
+    } catch (e) {
+      status = 'error: ' + e.message.split('\n')[0].slice(0, 70);
+    }
+    results.push({ handle, status, picked });
+    console.log(`${handle.padEnd(22)} ${status.padEnd(20)} ${picked.slice(0, 44)}`);
+    await page.keyboard.press('Escape').catch(() => {});
+    await sleep(rnd(1200, 2200));
+  }
   await page.close().catch(() => {});
   process.exit(0);
 }
@@ -298,6 +392,7 @@ for (const a of raw) {
     if (cmd === 'whoami') await cmdWhoami();
     else if (cmd === 'probe') await cmdProbe(flags.as);
     else if (cmd === 'check') await cmdCheck(flags.as);
+    else if (cmd === 'can') await cmdCan(args.slice(1), flags);
     else if (cmd === 'dm') await cmdDm(a1, a2, flags);
     else if (cmd === 'batch') await cmdBatch(a1, flags);
     else console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].split('/**')[1]);
