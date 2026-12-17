@@ -45,6 +45,18 @@ function logline(...a) {
   console.log(s);
 }
 
+// After every delivered DM, rebuild and push the outreach ledgers. Detached so a slow push
+// never delays the next send; the builder is single-flight and no-ops when nothing changed.
+function refreshLedgers() {
+  if (process.env.XDM_LEDGER_PUSH === '0') return;
+  try {
+    const { spawn } = require('child_process');
+    const builder = path.join(os.homedir(), 'Documents', 'navam', 'outreach-ledgers', 'tools', 'build_all.py');
+    if (!fs.existsSync(builder)) return;
+    spawn('python3', [builder, '--push', '--quiet'], { detached: true, stdio: 'ignore' }).unref();
+  } catch (e) { logline('ledger refresh spawn failed:', e.message.slice(0, 80)); }
+}
+
 // Transport: default is the user's own Chrome over CDP. XDM_TRANSPORT=chromium launches a
 // separate Chromium (own profile) seeded with cookies exported from that Chrome, so X traffic
 // stops depending on the user's browser staying open and off its tab count.
@@ -327,7 +339,7 @@ async function openSession(browser) {
         logline('result', item.to, JSON.stringify(result));
         appendDone(item, result);
         if (result.ok) {
-          if (!item.dry) { fails = 0; sentToday++; }
+          if (!item.dry) { fails = 0; sentToday++; refreshLedgers(); }
           fs.writeFileSync(HEARTBEAT, JSON.stringify({ at: new Date().toISOString(), acting: me, pid: process.pid, last: item.to, sentToday, result }));
         } else {
           // keep the item so it can be retried after a restart, and flag what failed

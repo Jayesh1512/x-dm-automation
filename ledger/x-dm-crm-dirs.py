@@ -14,6 +14,8 @@ exec(compile(SRC.replace("\nmain()\n", "\n"), "crm-bulk-leadsource", "exec"), ns
 m = ns["MCP"](); m.open()
 
 FIX = {
+ "Descript": ("descript.com", "Buyer",
+   "Text-based video and podcast editor with AI transcription and clip finding."),
  "Cline": ("cline.bot", "Buyer",
    "Open-source coding agent acquired by Replit; 15M downloads, 100K+ daily active users."),
  "Dify": ("dify.ai", "Buyer",

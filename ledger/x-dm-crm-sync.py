@@ -26,6 +26,8 @@ norm = lambda s: re.sub(r"[^a-z0-9]", "", str(s or "").lower())
 # company -> directory facts. campaign stays "default" because none of these stubs carry
 # an ICP in the sourcing DB, and edit_deal rewrites an unrecognised label to default anyway.
 SPEC = {
+ "Descript":           {"domain": "descript.com",         "workstream": "Buyer",  "create_dir": True,
+                       "what": "Text-based video and podcast editor; AI does transcription, cleanup and clip finding."},
  "Cline":              {"domain": "cline.bot",           "workstream": "Buyer",  "create_dir": True,
                        "what": "Open-source coding agent, acquired by Replit; 15M downloads, 100K+ daily active users."},
  "Dify":               {"domain": "dify.ai",               "workstream": "Buyer",  "create_dir": True,
