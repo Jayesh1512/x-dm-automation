@@ -14,6 +14,12 @@ exec(compile(SRC.replace("\nmain()\n", "\n"), "crm-bulk-leadsource", "exec"), ns
 m = ns["MCP"](); m.open()
 
 FIX = {
+ "Cline": ("cline.bot", "Buyer",
+   "Open-source coding agent acquired by Replit; 15M downloads, 100K+ daily active users."),
+ "Dify": ("dify.ai", "Buyer",
+   "AI agent management platform for enterprises."),
+ "Open WebUI": ("openwebui.com", "Buyer",
+   "Self-hosted web UI for local and remote models."),
  "Agent Zero": ("agent-zero.ai", "Buyer",
    "Open-source autonomous AI agent framework (Agent Zero), cost-sensitive on model tokens."),
  "Command Code": ("commandcode.ai", "Buyer",

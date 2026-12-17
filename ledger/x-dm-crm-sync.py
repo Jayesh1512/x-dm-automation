@@ -26,6 +26,12 @@ norm = lambda s: re.sub(r"[^a-z0-9]", "", str(s or "").lower())
 # company -> directory facts. campaign stays "default" because none of these stubs carry
 # an ICP in the sourcing DB, and edit_deal rewrites an unrecognised label to default anyway.
 SPEC = {
+ "Cline":              {"domain": "cline.bot",           "workstream": "Buyer",  "create_dir": True,
+                       "what": "Open-source coding agent, acquired by Replit; 15M downloads, 100K+ daily active users."},
+ "Dify":               {"domain": "dify.ai",               "workstream": "Buyer",  "create_dir": True,
+                       "what": "AI agent management platform for enterprises (Gartner MQ 2026 niche player)."},
+ "Open WebUI":         {"domain": "openwebui.com",         "workstream": "Buyer",  "create_dir": True,
+                       "what": "Self-hosted web UI for local and remote models; v0.13.0 adds a real desktop."},
  "Agent Zero":        {"domain": "agent-zero.ai",             "workstream": "Buyer",  "create_dir": True,
                        "what": "Open-source autonomous AI agent framework (Agent Zero), token-cost sensitive."},
  "CrewAI":            {"domain": "crewai.com",                "workstream": "Buyer",  "create_dir": True,
@@ -130,7 +136,7 @@ def main():
                 "idempotencyKey": f"xdm-card-{norm(company)}",
                 "companyName": company, "campaign": "default", "stage": "lead",
                 "summary": summary_for(company, people), "workstream": spec["workstream"],
-                "messageChannel": "x", "leadSource": "X DM",
+                "messageChannel": "x", "leadSource": "Outreach Engine",
                 "contactDate": contact_date,
                 "reason": f"X DM sent from the @ravikantagrawal delegate seat on {contact_date} (x-dm-automation ledger)"})
             if isinstance(r, dict) and r.get("error"):
